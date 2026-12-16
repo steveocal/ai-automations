@@ -8,6 +8,7 @@
     "depends": ["ai_automations", "ai"],
     "data": [
         "data/tools.xml",
+        "views/menus.xml",
     ],
     "auto_install": True,
     "installable": True,

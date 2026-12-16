@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ai_automations.menu_ai_automations_root" model="ir.ui.menu">
+        <field name="parent_id" ref="ai_agentic.ai_menu_root"/>
+        <field name="sequence">40</field>
+    </record>
+</odoo>
