@@ -76,12 +76,19 @@ class AiAutomationsPythonConverter(models.AbstractModel):
             if fname.startswith("_") or fname in ("create_uid", "write_uid", "create_date", "write_date"):
                 continue
             desc = f"{fname}:{field.type}"
-            if field.comodel_name:
-                desc += f"->{field.comodel_name}"
+            comodel = getattr(field, "comodel_name", None)
+            if comodel:
+                desc += f"->{comodel}"
             field_items.append(desc)
             if len(field_items) >= 40:
                 break
         lines.append("Key fields: " + ", ".join(field_items))
+        actions = [
+            name for name in sorted(dir(model))
+            if name.startswith("action_") and callable(getattr(model, name, None))
+        ][:20]
+        if actions:
+            lines.append("Available record methods: " + ", ".join(f"{a}()" for a in actions))
         return "\n".join(lines)
 
     @api.model
