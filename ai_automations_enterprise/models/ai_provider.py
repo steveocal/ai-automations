@@ -41,10 +41,16 @@ class AiAutomationsProviderEnterprise(models.AbstractModel):
 
     @api.model
     def _call_agent(self, agent, prompt):
-        """Invoke Odoo's ``ai.agent`` and return plain text."""
-        response = agent.sudo()._generate_response(prompt)
+        """Invoke Odoo 20's ``ai.agent._generate_single_response`` and return plain text."""
+        parts = [{"type": "text", "text": prompt}]
+        response = agent.sudo()._generate_single_response(parts)
         if isinstance(response, list):
-            response = "\n".join(str(item) for item in response if item)
+            texts = [
+                part.get("text", "") if isinstance(part, dict) else str(part)
+                for part in response
+                if not isinstance(part, dict) or part.get("type") == "text"
+            ]
+            return "\n".join(t for t in texts if t).strip()
         return str(response or "").strip()
 
     @api.model
