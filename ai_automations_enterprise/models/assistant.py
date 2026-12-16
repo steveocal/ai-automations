@@ -50,7 +50,7 @@ class AiAutomationsAssistant(models.AbstractModel):
             "list": {
                 "thinking": _("Listing automations..."),
                 "description": "List existing AI automations.",
-                "schema": {"type": "object", "properties": {}},
+                "schema": {"type": "object", "properties": {}, "required": []},
             },
         }
 
