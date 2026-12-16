@@ -96,7 +96,11 @@ class AiAutomationsSaveWizard(models.TransientModel):
         domain="[('model_id', '=', model_id), ('ttype', 'in', ('char', 'text', 'html'))]",
     )
     output = fields.Selection(
-        [("note", "Post as a note"), ("field", "Write to a field")],
+        [
+            ("note", "Post as a note"),
+            ("field", "Write to a field"),
+            ("action", "Run record action / button"),
+        ],
         string="Result",
         default="note",
         required=True,

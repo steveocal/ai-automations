@@ -111,11 +111,16 @@ class IrActionsServer(models.Model):
         help="The record's text the action works on ({text}), e.g. the description. Empty: the record's details only.",
     )
     ai_automation_output = fields.Selection(
-        [("note", "Post as a note"), ("field", "Write to a field")],
+        [
+            ("note", "Post as a note"),
+            ("field", "Write to a field"),
+            ("action", "Run record action / button"),
+        ],
         string="Result",
         default="note",
         help="Note: an internal note in the record's chatter. Field: replaces the field's content; "
-             "for a selection field AI picks one of its options.",
+             "for a selection field AI picks one of its options. Record action: lets AI call a button "
+             "or action method on the record (such as action_confirm or action_post).",
     )
     ai_automation_field_id = fields.Many2one(
         "ir.model.fields",

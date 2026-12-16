@@ -161,3 +161,24 @@ class TestAiAutomations(TransactionCase):
         self.env["ir.actions.server"]._seed_examples()
         seeded = self.env["ir.actions.server"].search([("ai_automation_example", "=", "contact_summary")])
         self.assertEqual(len(seeded), 1)
+
+    def test_ai_action_calls_record_method(self):
+        action = self._make_action(
+            ai_automation_output="action",
+            ai_automation_instructions="Archive the partner if requested.",
+        )
+        with patch.object(
+            type(self.env["ai_automations.provider"]),
+            "_run_prompt",
+            return_value={
+                "text": '{"method": "action_archive", "note": "Archived by AI"}',
+                "html": '<p>{"method": "action_archive", "note": "Archived by AI"}</p>',
+            },
+        ):
+            action.with_context(active_ids=[self.partner.id]).run()
+            self.env["ai_automations.job"]._cron_run()
+
+        job = self.env["ai_automations.job"].search([("action_id", "=", action.id)], limit=1)
+        self.assertEqual(job.state, "done")
+        self.assertFalse(self.partner.active)
+        self.assertIn("Archived by AI", self.partner.message_ids.mapped("body")[0])

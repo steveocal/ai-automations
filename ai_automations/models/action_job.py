@@ -1,6 +1,7 @@
 """Background job queue for AI Automations (AI prompt or Python script execution)."""
 
 import datetime
+import json
 import logging
 import re
 import time
@@ -235,8 +236,16 @@ class AiAutomationsJob(models.Model):
         if server.ai_automation_output == "field" and (not field or field.name not in record._fields):
             raise UserError(_("The field to write to no longer exists."))
 
-        choices = rules = None
-        if field and field.ttype == "selection":
+        choices = rules = allowed_methods = None
+        if server.ai_automation_output == "action":
+            allowed_methods = self._allowed_record_methods(record)
+            rules = (
+                "You are running an Odoo record action. Choose the appropriate button/method on this record, "
+                "or null if no action should be taken. Allowed methods: "
+                + ", ".join(allowed_methods)
+                + '. Reply ONLY with JSON: {"method": "<method_name_or_null>", "note": "<optional_short_note>"}.'
+            )
+        elif field and field.ttype == "selection":
             choices = record._fields[field.name]._description_selection(env)
             rules = (
                 f'Your reply goes into the field "{field.field_description}", so it must be exactly one of these '
@@ -253,7 +262,42 @@ class AiAutomationsJob(models.Model):
         plain = answer.get("text") or html2plaintext(html).strip()
         if not plain.strip():
             raise UserError(_("AI gave an empty answer."))
+        if server.ai_automation_output == "action":
+            return self._run_record_action(record, env, plain, allowed_methods)
         return self._apply_output(server, env, record, html, plain_answer=plain)
+
+    def _allowed_record_methods(self, record):
+        return sorted(
+            name for name in dir(record)
+            if name.startswith(("action_", "button_"))
+            and not name.startswith("_")
+            and callable(getattr(record, name, None))
+        )
+
+    def _run_record_action(self, record, env, plain, allowed_methods):
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", plain.strip(), flags=re.S).strip()
+        try:
+            data = json.loads(cleaned)
+        except json.JSONDecodeError as e:
+            raise UserError(_("AI did not return valid action JSON: %s", e)) from e
+        method = data.get("method")
+        note = (data.get("note") or "").strip()
+        if method:
+            if method not in allowed_methods:
+                raise UserError(_("Action method '%s' is not allowed on %s.", method, record._name))
+            record.check_access("write")
+            getattr(record, method)()
+        if note and hasattr(record, "message_post"):
+            record.message_post(
+                body=plaintext2html(note),
+                message_type="comment",
+                subtype_xmlid="mail.mt_note",
+                author_id=env.user.partner_id.id,
+            )
+        summary = f"Ran {method}()" if method else "No action taken"
+        if note:
+            summary = f"{summary}: {note}"
+        return Markup("<p>%s</p>") % summary
 
     def _format_instructions(self, template, record, text, env):
         plain_text = html2plaintext(text).strip() if text else ""

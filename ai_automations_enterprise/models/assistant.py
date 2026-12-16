@@ -34,7 +34,11 @@ class AiAutomationsAssistant(models.AbstractModel):
                         "name": {"type": "string", "description": "Short name for the automation."},
                         "model_name": {"type": "string", "description": "Odoo model technical name, e.g. crm.lead."},
                         "instructions": {"type": "string", "description": "What the automation should do."},
-                        "output": {"type": "string", "enum": ["note", "field"], "description": "Post a note or write a field."},
+                        "output": {
+                            "type": "string",
+                            "enum": ["note", "field", "action"],
+                            "description": "Post a note, write a field, or run a record action/button.",
+                        },
                         "field_name": {"type": "string", "description": "Target field technical name if output is field."},
                         "text_field_name": {"type": "string", "description": "Optional source text field technical name."},
                         "domain": {"type": "string", "description": "Optional Odoo domain string, e.g. [('stage_id', '!=', False)]."},
