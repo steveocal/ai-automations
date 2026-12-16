@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_ai_automations_root" name="AI Automations" parent="base.menu_automation"
+              sequence="15" groups="base.group_system"/>
+    <menuitem id="menu_ai_automations_list" name="AI Automations" parent="menu_ai_automations_root"
+              action="ai_automations_action" sequence="1" groups="base.group_system"/>
+    <menuitem id="menu_ai_automations_save_wizard" name="Create from Prompt" parent="menu_ai_automations_root"
+              action="ai_automations_save_wizard_action" sequence="2" groups="base.group_system"/>
+    <menuitem id="menu_ai_automations_jobs" name="Automation Runs" parent="menu_ai_automations_root"
+              action="ai_automations_job_action" sequence="3" groups="base.group_system"/>
+</odoo>

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ai_automations_job_list" model="ir.ui.view">
+        <field name="name">ai_automations.job.list</field>
+        <field name="model">ai_automations.job</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-danger="state == 'failed'" decoration-muted="state == 'queued'">
+                <field name="create_date" string="Queued"/>
+                <field name="action_id"/>
+                <field name="res_model"/>
+                <field name="res_id"/>
+                <field name="mode"/>
+                <field name="user_id"/>
+                <field name="state"/>
+                <field name="error"/>
+                <button name="action_open_record" type="object" string="Open" icon="fa-external-link"/>
+                <button name="action_retry" type="object" string="Retry" icon="fa-repeat" invisible="state != 'failed'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ai_automations_job_form" model="ir.ui.view">
+        <field name="name">ai_automations.job.form</field>
+        <field name="model">ai_automations.job</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <header>
+                    <button name="action_open_record" type="object" string="Open the record"/>
+                    <button name="action_retry" type="object" string="Retry" invisible="state != 'failed'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="action_id"/>
+                            <field name="res_model"/>
+                            <field name="res_id"/>
+                        </group>
+                        <group>
+                            <field name="mode"/>
+                            <field name="user_id"/>
+                            <field name="create_date" string="Queued"/>
+                            <field name="done_at"/>
+                        </group>
+                    </group>
+                    <field name="error" invisible="not error" class="text-danger"/>
+                    <field name="result" invisible="not result"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="ai_automations_job_search" model="ir.ui.view">
+        <field name="name">ai_automations.job.search</field>
+        <field name="model">ai_automations.job</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="action_id"/>
+                <field name="res_model"/>
+                <filter name="failed" string="Failed" domain="[('state', '=', 'failed')]"/>
+                <filter name="queued" string="Queued" domain="[('state', '=', 'queued')]"/>
+                <filter name="python" string="Python script" domain="[('mode', '=', 'python')]"/>
+                <group>
+                    <filter name="by_action" string="Action" context="{'group_by': 'action_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="ai_automations_job_action" model="ir.actions.act_window">
+        <field name="name">AI automation runs</field>
+        <field name="res_model">ai_automations.job</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No AI automation runs yet</p>
+            <p>Each time an AI automation runs on a record, its status, mode (AI or Python), and output appear here.</p>
+        </field>
+    </record>
+</odoo>

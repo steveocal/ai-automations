@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_server_action_form_ai_automation" model="ir.ui.view">
+        <field name="name">ir.actions.server.form.ai_automation</field>
+        <field name="model">ir.actions.server</field>
+        <field name="inherit_id" ref="base.view_server_action_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_convert_to_python" type="object" string="Convert to Python"
+                        class="btn-secondary" invisible="state != 'ai_automation'"/>
+                <button name="action_switch_to_ai" type="object" string="Switch to AI"
+                        class="btn-secondary" invisible="state != 'ai_automation' or ai_automation_mode != 'python'"/>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_jobs" type="object" class="oe_stat_button" icon="fa-history"
+                        invisible="state != 'ai_automation'">
+                    <field name="ai_automation_job_count" widget="statinfo" string="Runs"/>
+                </button>
+            </xpath>
+            <xpath expr="//t[@name='action_content']//notebook" position="before">
+                <group invisible="state != 'ai_automation'">
+                    <group>
+                        <field name="ai_automation_mode" widget="radio" options="{'horizontal': true}"/>
+                        <field name="ai_automation_instructions"
+                               required="state == 'ai_automation' and ai_automation_mode == 'ai'"
+                               placeholder="e.g. Summarise the customer's request in three bullet points and say what we should do next."/>
+                        <field name="ai_automation_text_field_id" options="{'no_create': True, 'no_open': True}"/>
+                        <field name="ai_automation_domain" widget="domain"
+                               options="{'model': 'model_name', 'in_dialog': True}" invisible="not model_id"/>
+                    </group>
+                    <group>
+                        <field name="ai_automation_output" required="state == 'ai_automation'" widget="radio"/>
+                        <field name="ai_automation_field_id" options="{'no_create': True, 'no_open': True}"
+                               invisible="ai_automation_output != 'field'"
+                               required="state == 'ai_automation' and ai_automation_output == 'field'"/>
+                        <field name="ai_automation_run_as_id" options="{'no_create': True}"/>
+                        <field name="ai_automation_conversion_status"/>
+                        <field name="ai_automation_conversion_note" invisible="not ai_automation_conversion_note"/>
+                        <div colspan="2" class="text-muted">
+                            Runs in the background just after the record is saved. Click "Convert to Python" to have AI
+                            attempt to compile deterministic logic into a fast Python script (which can still call
+                            <code>run_ai(...)</code> for hybrid steps).
+                        </div>
+                    </group>
+                </group>
+                <group invisible="state != 'ai_automation' or (ai_automation_mode != 'python' and not ai_automation_python_code)">
+                    <field name="ai_automation_python_code" widget="code" options="{'mode': 'python'}"
+                           required="state == 'ai_automation' and ai_automation_mode == 'python'"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="ai_automations_action_list" model="ir.ui.view">
+        <field name="name">ir.actions.server.list.ai_automation</field>
+        <field name="model">ir.actions.server</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="model_id"/>
+                <field name="ai_automation_mode"/>
+                <field name="ai_automation_conversion_status" optional="show"/>
+                <field name="ai_automation_domain" string="Apply to" optional="show"/>
+                <field name="ai_automation_output"/>
+                <field name="binding_model_id" string="In the Action menu of"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ai_automations_action" model="ir.actions.act_window">
+        <field name="name">AI Automations</field>
+        <field name="res_model">ir.actions.server</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('state', '=', 'ai_automation')]</field>
+        <field name="context">{'default_state': 'ai_automation', 'default_usage': 'ir_actions_server'}</field>
+        <field name="view_ids" eval="[
+            (5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('ai_automations_action_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('base.view_server_action_form')}),
+        ]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Let AI or Python scripts work on records automatically</p>
+            <p>Create an AI automation manually or by saving a prompt. Trigger it from Automation Rules
+               (Settings &gt; Technical &gt; Automation Rules) or from a record's Action menu.</p>
+        </field>
+    </record>
+</odoo>

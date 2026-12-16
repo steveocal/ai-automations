@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ai_automations_save_wizard_form" model="ir.ui.view">
+        <field name="name">ai_automations.save_wizard.form</field>
+        <field name="model">ai_automations.save_wizard</field>
+        <field name="arch" type="xml">
+            <form string="Save Prompt as Automation">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="model_id" options="{'no_create': True}"/>
+                            <field name="instructions"/>
+                            <field name="text_field_id" options="{'no_create': True}"/>
+                        </group>
+                        <group>
+                            <field name="trigger"/>
+                            <field name="interval_number" invisible="trigger != 'on_time'"/>
+                            <field name="interval_type" invisible="trigger != 'on_time'"/>
+                            <field name="output" widget="radio"/>
+                            <field name="field_id" options="{'no_create': True}"
+                                   invisible="output != 'field'" required="output == 'field'"/>
+                            <field name="domain" widget="domain" options="{'model': 'model_name', 'in_dialog': True}"
+                                   invisible="not model_name"/>
+                            <field name="model_name" invisible="1"/>
+                            <field name="try_python"/>
+                        </group>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_create_automation" type="object" string="Create Automation" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="ai_automations_save_wizard_action" model="ir.actions.act_window">
+        <field name="name">Save Prompt as Automation</field>
+        <field name="res_model">ai_automations.save_wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>
