@@ -1,6 +1,6 @@
 {
     "name": "AI Automations",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.0.1",
     "category": "Productivity",
     "author": "New Wave",
     "license": "LGPL-3",

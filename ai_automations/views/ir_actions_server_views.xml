@@ -20,9 +20,10 @@
             <xpath expr="//t[@name='action_content']//notebook" position="before">
                 <group invisible="state != 'ai_automation'">
                     <group>
-                        <field name="ai_automation_mode" widget="radio" options="{'horizontal': true}"/>
+                        <field name="ai_automation_mode" widget="radio" options="{'horizontal': true}"
+                               required="state == 'ai_automation'"/>
                         <field name="ai_automation_instructions"
-                               required="state == 'ai_automation' and ai_automation_mode == 'ai'"
+                               required="state == 'ai_automation' and ai_automation_mode != 'python'"
                                placeholder="e.g. Summarise the customer's request in three bullet points and say what we should do next."/>
                         <field name="ai_automation_text_field_id" options="{'no_create': True, 'no_open': True}"/>
                         <field name="ai_automation_domain" widget="domain"

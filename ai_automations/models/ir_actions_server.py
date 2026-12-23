@@ -147,7 +147,8 @@ class IrActionsServer(models.Model):
         [("ai", "AI prompt"), ("python", "Python script")],
         string="Execution mode",
         default="ai",
-        required=True,
+        # Not required=True: a NOT NULL column here breaks the upgrade of any addon that loads before this
+        # one and creates a server action or scheduled job. The form view requires it; empty means "ai".
         help="AI prompt runs the instructions with the AI model. Python script runs the generated deterministic "
              "Python code in Odoo's safe_eval sandbox (which can also invoke run_ai(...) for hybrid steps).",
     )
@@ -221,7 +222,7 @@ class IrActionsServer(models.Model):
                 raise ValidationError(
                     _("%(action)s: the Apply to filter can't be used: %(error)s", action=action.name, error=e)
                 ) from None
-            if action.ai_automation_mode == "ai" and not (action.ai_automation_instructions or "").strip():
+            if (action.ai_automation_mode or "ai") == "ai" and not (action.ai_automation_instructions or "").strip():
                 raise ValidationError(_("%s: write the AI instructions.", action.name))
             if action.ai_automation_mode == "python" and not (action.ai_automation_python_code or "").strip():
                 raise ValidationError(_("%s: Python mode requires a Python script.", action.name))
@@ -295,7 +296,7 @@ class IrActionsServer(models.Model):
     def _seed_examples(self):
         """Add the shipped example automations whose app is installed, once each."""
         params = self.env["ir.config_parameter"].sudo()
-        seeded = set(filter(None, (params.get_param(SEEDED_PARAM) or "").split(",")))
+        seeded = set(filter(None, params.get_str(SEEDED_PARAM).split(",")))
         seeded |= set(
             self.with_context(active_test=False)
             .search([("ai_automation_example", "!=", False)])
@@ -327,4 +328,4 @@ class IrActionsServer(models.Model):
                 seeded.add(spec["code"])
             except Exception:
                 _logger.warning("ai_automations: example automation %s not created", spec["code"], exc_info=True)
-        params.set_param(SEEDED_PARAM, ",".join(sorted(seeded)))
+        params.set_str(SEEDED_PARAM, ",".join(sorted(seeded)))

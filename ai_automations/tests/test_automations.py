@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from odoo.exceptions import ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
 
@@ -8,12 +9,19 @@ class TestAiAutomations(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Jobs never run as the system user, so test as the administrator.
+        cls.env = cls.env(user=cls.env.ref("base.user_admin"))
         cls.partner_model = cls.env["ir.model"]._get("res.partner")
         cls.partner = cls.env["res.partner"].create({
             "name": "Acme Corp",
             "email": "hello@acme.test",
             "comment": "Interested in infrared heating panels.",
         })
+
+    def setUp(self):
+        super().setUp()
+        # The job queue commits after each job, which a test must not do.
+        self.patch(type(self.env["ir.cron"]), "_commit_progress", lambda *args, **kwargs: float("inf"))
 
     def _make_action(self, **kwargs):
         vals = {
@@ -35,7 +43,7 @@ class TestAiAutomations(TransactionCase):
             "_run_prompt",
             return_value={"text": "Summary note", "html": "<p>Summary note</p>"},
         ):
-            action.with_context(active_ids=[self.partner.id]).run()
+            action.with_context(active_model="res.partner", active_ids=[self.partner.id]).run()
             self.env["ai_automations.job"]._cron_run()
 
         job = self.env["ai_automations.job"].search([("action_id", "=", action.id)], limit=1)
@@ -43,9 +51,31 @@ class TestAiAutomations(TransactionCase):
         self.assertEqual(job.mode, "ai")
         self.assertIn("Summary note", self.partner.message_ids.mapped("body")[0])
 
+    def test_mode_column_accepts_actions_created_before_this_addon_loads(self):
+        """Addons upgraded before this one insert server actions without knowing its fields."""
+        self.env.cr.execute(
+            "SELECT is_nullable FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'ir_act_server' AND column_name = 'ai_automation_mode'"
+        )
+        self.assertEqual(self.env.cr.fetchone()[0], "YES")
+
+    def test_empty_mode_means_ai(self):
+        action = self._make_action(ai_automation_mode=False)
+        with patch.object(
+            type(self.env["ai_automations.provider"]),
+            "_run_prompt",
+            return_value={"text": "Summary note", "html": "<p>Summary note</p>"},
+        ):
+            action.with_context(active_model="res.partner", active_ids=[self.partner.id]).run()
+            self.env["ai_automations.job"]._cron_run()
+        job = self.env["ai_automations.job"].search([("action_id", "=", action.id)], limit=1)
+        self.assertEqual((job.state, job.mode), ("done", "ai"))
+        with self.assertRaises(ValidationError):
+            self._make_action(ai_automation_mode=False, ai_automation_instructions=" ")
+
     def test_domain_filter_skips_non_matching(self):
         action = self._make_action(ai_automation_domain="[('email', '=like', '%@vip.test')]")
-        action.with_context(active_ids=[self.partner.id]).run()
+        action.with_context(active_model="res.partner", active_ids=[self.partner.id]).run()
         self.assertEqual(self.env["ai_automations.job"].search_count([("action_id", "=", action.id)]), 0)
 
     def test_write_to_field_and_python_mode(self):
@@ -56,7 +86,7 @@ class TestAiAutomations(TransactionCase):
             ai_automation_mode="python",
             ai_automation_python_code="result = f'Partner: {record.name}'",
         )
-        action.with_context(active_ids=[self.partner.id]).run()
+        action.with_context(active_model="res.partner", active_ids=[self.partner.id]).run()
         self.env["ai_automations.job"]._cron_run()
 
         job = self.env["ai_automations.job"].search([("action_id", "=", action.id)], limit=1)
@@ -77,7 +107,7 @@ class TestAiAutomations(TransactionCase):
             "_run_prompt",
             return_value={"text": "VIP", "html": "<p>VIP</p>"},
         ):
-            action.with_context(active_ids=[self.partner.id]).run()
+            action.with_context(active_model="res.partner", active_ids=[self.partner.id]).run()
             self.env["ai_automations.job"]._cron_run()
 
         self.assertIn("Acme Corp: VIP", self.partner.comment)
@@ -175,7 +205,7 @@ class TestAiAutomations(TransactionCase):
                 "html": '<p>{"method": "action_archive", "note": "Archived by AI"}</p>',
             },
         ):
-            action.with_context(active_ids=[self.partner.id]).run()
+            action.with_context(active_model="res.partner", active_ids=[self.partner.id]).run()
             self.env["ai_automations.job"]._cron_run()
 
         job = self.env["ai_automations.job"].search([("action_id", "=", action.id)], limit=1)

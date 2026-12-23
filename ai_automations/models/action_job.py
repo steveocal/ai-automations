@@ -1,20 +1,17 @@
 """Background job queue for AI Automations (AI prompt or Python script execution)."""
 
-import datetime
 import json
 import logging
 import re
-import time
 from datetime import timedelta
 
-import dateutil
 from dateutil.relativedelta import relativedelta
 from markupsafe import Markup
 
 from odoo import Command, SUPERUSER_ID, _, api, fields, models, modules
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import html2plaintext, plaintext2html
-from odoo.tools.safe_eval import safe_eval
+from odoo.tools.safe_eval import datetime, dateutil, safe_eval, time  # the versions scripts may use
 
 _logger = logging.getLogger(__name__)
 
@@ -222,7 +219,7 @@ class AiAutomationsJob(models.Model):
             "run_ai": run_ai,
             "result": None,
         }
-        safe_eval(server.ai_automation_python_code.strip(), eval_ctx, mode="exec", nocopy=True)
+        safe_eval(server.ai_automation_python_code.strip(), eval_ctx, mode="exec")
         out = eval_ctx.get("result")
         if out is None or out == "":
             return Markup("<p>%s</p>") % _("Executed Python script.")
