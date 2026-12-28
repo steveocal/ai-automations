@@ -95,6 +95,13 @@ class AiAutomationsPythonConverter(models.AbstractModel):
     def _convert_action(self, action):
         """Ask AI if ``action`` can be converted to Python; update ``action`` with the result."""
         action.ensure_one()
+        if action.ai_automation_output == "action":
+            # A script could press any button, not just the allowed ones.
+            action.write({
+                "ai_automation_conversion_status": "not_feasible",
+                "ai_automation_conversion_note": _("Choosing between the allowed buttons needs AI."),
+            })
+            return False
         provider = self.env["ai_automations.provider"]
         if not provider._is_configured():
             action.write({

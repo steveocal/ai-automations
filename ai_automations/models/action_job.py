@@ -180,6 +180,8 @@ class AiAutomationsJob(models.Model):
             raise UserError(_("The record was deleted."))
         record.check_access("read")
 
+        if server.ai_automation_mode == "python" and server.ai_automation_output == "action":
+            raise UserError(_("Choosing between buttons needs AI: switch the action back to an AI prompt."))
         if server.ai_automation_mode == "python" and (server.ai_automation_python_code or "").strip():
             return self._execute_python(server, env, record), "python"
         return self._execute_ai(server, env, record), "ai"
@@ -235,11 +237,14 @@ class AiAutomationsJob(models.Model):
 
         choices = rules = allowed_methods = None
         if server.ai_automation_output == "action":
-            allowed_methods = self._allowed_record_methods(record)
+            buttons = server.ai_automation_button_ids
+            allowed_methods = buttons.mapped("method")
+            if not allowed_methods:
+                raise UserError(_("No buttons are allowed yet: tick them under Allowed buttons on the action."))
             rules = (
                 "You are running an Odoo record action. Choose the appropriate button/method on this record, "
                 "or null if no action should be taken. Allowed methods: "
-                + ", ".join(allowed_methods)
+                + ", ".join(f"{b.method} ({b.name})" for b in buttons)
                 + '. Reply ONLY with JSON: {"method": "<method_name_or_null>", "note": "<optional_short_note>"}.'
             )
         elif field and field.ttype == "selection":
@@ -263,22 +268,16 @@ class AiAutomationsJob(models.Model):
             return self._run_record_action(record, env, plain, allowed_methods)
         return self._apply_output(server, env, record, html, plain_answer=plain)
 
-    def _allowed_record_methods(self, record):
-        return sorted(
-            name for name in dir(record)
-            if name.startswith(("action_", "button_"))
-            and not name.startswith("_")
-            and callable(getattr(record, name, None))
-        )
-
     def _run_record_action(self, record, env, plain, allowed_methods):
         cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", plain.strip(), flags=re.S).strip()
         try:
             data = json.loads(cleaned)
         except json.JSONDecodeError as e:
             raise UserError(_("AI did not return valid action JSON: %s", e)) from e
+        if not isinstance(data, dict):
+            raise UserError(_("AI did not return valid action JSON."))
         method = data.get("method")
-        note = (data.get("note") or "").strip()
+        note = str(data.get("note") or "").strip()
         if method:
             if method not in allowed_methods:
                 raise UserError(_("Action method '%s' is not allowed on %s.", method, record._name))

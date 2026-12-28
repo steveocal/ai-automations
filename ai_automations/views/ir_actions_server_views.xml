@@ -34,6 +34,10 @@
                         <field name="ai_automation_field_id" options="{'no_create': True, 'no_open': True}"
                                invisible="ai_automation_output != 'field'"
                                required="state == 'ai_automation' and ai_automation_output == 'field'"/>
+                        <field name="ai_automation_button_ids" widget="many2many_checkboxes"
+                               invisible="ai_automation_output != 'action'"/>
+                        <button name="action_load_buttons" type="object" string="Find this model's buttons" colspan="2"
+                                class="btn-link" invisible="ai_automation_output != 'action' or not model_id"/>
                         <field name="ai_automation_run_as_id" options="{'no_create': True}"/>
                         <field name="ai_automation_conversion_status"/>
                         <field name="ai_automation_conversion_note" invisible="not ai_automation_conversion_note"/>

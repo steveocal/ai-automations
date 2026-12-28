@@ -197,6 +197,10 @@ class TestAiAutomations(TransactionCase):
             ai_automation_output="action",
             ai_automation_instructions="Archive the partner if requested.",
         )
+        action.action_load_buttons()
+        action.ai_automation_button_ids = self.env["ai_automations.button"].search(
+            [("model_id", "=", self.partner_model.id), ("method", "=", "action_archive")]
+        )
         with patch.object(
             type(self.env["ai_automations.provider"]),
             "_run_prompt",
@@ -212,3 +216,42 @@ class TestAiAutomations(TransactionCase):
         self.assertEqual(job.state, "done")
         self.assertFalse(self.partner.active)
         self.assertIn("Archived by AI", self.partner.message_ids.mapped("body")[0])
+
+    def _run_button_action(self, action, method):
+        answer = '{"method": "%s", "note": ""}' % method
+        with patch.object(
+            type(self.env["ai_automations.provider"]), "_run_prompt", return_value={"text": answer, "html": answer}
+        ) as prompt:
+            action.with_context(active_model="res.partner", active_ids=[self.partner.id]).run()
+            self.env["ai_automations.job"]._cron_run()
+        return self.env["ai_automations.job"].search([("action_id", "=", action.id)], limit=1), prompt
+
+    def test_ai_presses_only_ticked_buttons(self):
+        action = self._make_action(ai_automation_output="action")
+        action.action_load_buttons()
+        self.assertFalse(action.ai_automation_button_ids, "Finding buttons must not allow them")
+        job, prompt = self._run_button_action(action, "action_archive")
+        self.assertEqual(job.state, "failed")
+        prompt.assert_not_called()
+        self.assertTrue(self.partner.active)
+        action.ai_automation_button_ids = self.env["ai_automations.button"].search(
+            [("model_id", "=", self.partner_model.id), ("method", "=", "action_unarchive")]
+        )
+        job, prompt = self._run_button_action(action, "action_archive")
+        self.assertEqual(job.state, "failed")
+        self.assertTrue(self.partner.active)
+
+    def test_methods_that_are_not_buttons_cannot_be_listed(self):
+        for method in ("unlink", "write", "sudo", "_compute_display_name", "no_such_method"):
+            with self.assertRaises(ValidationError), self.env.cr.savepoint():
+                self.env["ai_automations.button"].create(
+                    {"name": method, "method": method, "model_id": self.partner_model.id}
+                )
+
+    def test_button_action_is_never_converted_to_a_script(self):
+        action = self._make_action(ai_automation_output="action")
+        with patch.object(type(self.env["ai_automations.provider"]), "_is_configured", return_value=True):
+            action.action_convert_to_python()
+        self.assertEqual((action.ai_automation_mode, action.ai_automation_conversion_status), ("ai", "not_feasible"))
+        with self.assertRaises(ValidationError):
+            action.write({"ai_automation_mode": "python", "ai_automation_python_code": "record.action_archive()"})

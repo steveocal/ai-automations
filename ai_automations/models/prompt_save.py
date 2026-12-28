@@ -59,6 +59,8 @@ class AiAutomationsSaver(models.AbstractModel):
             server_vals["binding_model_id"] = ir_model.id
 
         server = self.env["ir.actions.server"].create(server_vals)
+        if output == "action":
+            server.action_load_buttons()  # so an administrator can tick the allowed ones
 
         automation = self.env["base.automation"]
         if trigger and trigger != "manual":

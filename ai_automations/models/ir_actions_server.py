@@ -130,6 +130,15 @@ class IrActionsServer(models.Model):
                "('readonly', '=', False)]",
         help="A text field, or a selection field: AI is given its options and must answer with one of them.",
     )
+    ai_automation_button_ids = fields.Many2many(
+        "ai_automations.button",
+        "ai_automations_action_button_rel",
+        "action_id",
+        "button_id",
+        string="Allowed buttons",
+        domain="[('model_id', '=', model_id)]",
+        help="The only buttons AI may press. With none ticked, it can't press any.",
+    )
     ai_automation_domain = fields.Char(
         string="Apply to",
         default="[]",
@@ -211,6 +220,7 @@ class IrActionsServer(models.Model):
         "ai_automation_domain",
         "ai_automation_mode",
         "ai_automation_python_code",
+        "ai_automation_button_ids",
     )
     def _check_ai_automation(self):
         for action in self.filtered(lambda a: a.state == "ai_automation"):
@@ -230,6 +240,12 @@ class IrActionsServer(models.Model):
                 raise ValidationError(_("%s: choose the field to write the result to.", action.name))
             if action.ai_automation_output == "field" and action.ai_automation_field_id.ttype not in OUTPUT_TYPES:
                 raise ValidationError(_("%s: AI automations can write to text and selection fields only.", action.name))
+            if action.ai_automation_output == "action" and action.ai_automation_mode == "python":
+                raise ValidationError(
+                    _("%s: choosing between buttons needs AI. A Python script could press any button.", action.name)
+                )
+            if action.ai_automation_button_ids.model_id - action.model_id:
+                raise ValidationError(_("%s: an allowed button belongs to another model.", action.name))
             model = self.env[action.model_id.model] if action.model_id.model in self.env else None
             if action.ai_automation_output == "note" and model is not None and not hasattr(model, "message_post"):
                 raise ValidationError(
@@ -270,6 +286,12 @@ class IrActionsServer(models.Model):
                 },
             }
         return False
+
+    def action_load_buttons(self):
+        """List the buttons of the model's form under Allowed buttons. Nothing is ticked."""
+        self.ensure_one()
+        self.env["ai_automations.button"]._load_for(self.model_id)
+        return True
 
     def action_convert_to_python(self):
         """Attempt to convert this AI automation into a deterministic/hybrid Python script."""
