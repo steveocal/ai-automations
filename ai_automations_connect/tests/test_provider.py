@@ -11,6 +11,9 @@ class TestConnectProvider(TransactionCase):
         self.provider = self.env["ai_automations.provider"]
         self.partner = self.env["res.partner"].create({"name": "Acme Corp", "email": "hello@acme.test"})
         self.sent = []
+        if hasattr(self.provider, "_default_agent"):
+            # Odoo's own AI app answers first where it is installed. These tests are about AI Connect.
+            self.patch(type(self.provider), "_default_agent", lambda *args: None)
 
     def _connected(self, reply):
         """AI Connect set up, with only its web request replaced."""
