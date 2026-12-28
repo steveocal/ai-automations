@@ -5,7 +5,7 @@
     "author": "New Wave",
     "license": "LGPL-3",
     "summary": "Runs AI Automations on Odoo's AI app and lets the AI assistant save prompts as automations.",
-    "depends": ["ai_automations", "ai"],
+    "depends": ["ai_automations", "ai", "ai_agentic"],
     "data": [
         "data/tools.xml",
         "views/menus.xml",

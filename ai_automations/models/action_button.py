@@ -53,7 +53,7 @@ class AiAutomationsButton(models.Model):
             if method and self._is_public_method(ir_model.model, method):
                 label = " ".join((node.get("string") or " ".join(node.itertext())).split())
                 if label or method not in found:
-                    found[method] = label or method
+                    found[method] = label or method.removeprefix("action_").replace("_", " ").capitalize()
         if "active" in model._fields:
             found.setdefault("action_archive", _("Archive"))
             found.setdefault("action_unarchive", _("Unarchive"))
