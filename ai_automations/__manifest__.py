@@ -1,6 +1,6 @@
 {
     "name": "AI Automations",
-    "version": "20.0.1.0.1",
+    "version": "20.0.1.1.0",
     "category": "Productivity",
     "author": "New Wave",
     "license": "LGPL-3",
@@ -14,6 +14,7 @@
         "data/cron.xml",
         "views/ir_actions_server_views.xml",
         "views/action_job_views.xml",
+        "views/action_run_views.xml",
         "views/save_wizard_views.xml",
         "views/menus.xml",
     ],

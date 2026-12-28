@@ -25,4 +25,30 @@
         <field name="group_id" ref="base.group_system"/>
         <field name="operation">crud</field>
     </record>
+    <record id="run_access_user" model="ir.access">
+        <field name="name">AI action run: own runs</field>
+        <field name="model_id" ref="model_ai_automations_run"/>
+        <field name="group_id" ref="base.group_user"/>
+        <field name="operation">ru</field>
+        <field name="domain">[('user_id', '=', user.id)]</field>
+    </record>
+    <record id="run_access_admin" model="ir.access">
+        <field name="name">AI action run: administrators see every run</field>
+        <field name="model_id" ref="model_ai_automations_run"/>
+        <field name="group_id" ref="base.group_system"/>
+        <field name="operation">r</field>
+    </record>
+    <record id="run_line_access_user" model="ir.access">
+        <field name="name">AI action result: own runs</field>
+        <field name="model_id" ref="model_ai_automations_run_line"/>
+        <field name="group_id" ref="base.group_user"/>
+        <field name="operation">ru</field>
+        <field name="domain">[('run_id.user_id', '=', user.id)]</field>
+    </record>
+    <record id="run_line_access_admin" model="ir.access">
+        <field name="name">AI action result: administrators see every run</field>
+        <field name="model_id" ref="model_ai_automations_run_line"/>
+        <field name="group_id" ref="base.group_system"/>
+        <field name="operation">r</field>
+    </record>
 </odoo>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ai_automations_run_form" model="ir.ui.view">
+        <field name="name">ai_automations.run.form</field>
+        <field name="model">ai_automations.run</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0" string="Check Results">
+                <header>
+                    <button name="action_apply" type="object" string="Apply Ticked" class="btn-primary" invisible="not can_apply"/>
+                    <button name="action_tick_all" type="object" string="Tick All" invisible="not can_apply"/>
+                    <button name="action_tick_none" type="object" string="Untick All" invisible="not can_apply"/>
+                    <button name="action_retry" type="object" string="Try Failed Ones Again" invisible="not can_retry"/>
+                    <button name="action_refresh" type="object" string="Refresh" class="btn-primary" invisible="state != 'preparing'"/>
+                    <button name="action_undo" type="object" string="Undo" invisible="state != 'done' or not can_undo"
+                            confirm="Put the old values back and delete the notes? Anything changed since is left alone."/>
+                    <field name="state" widget="statusbar" statusbar_visible="preparing,ready,done"/>
+                </header>
+                <sheet>
+                    <field name="can_undo" invisible="1"/>
+                    <field name="can_apply" invisible="1"/>
+                    <field name="can_retry" invisible="1"/>
+                    <field name="is_html" invisible="1"/>
+                    <div class="oe_title"><h1><field name="action_name" readonly="1"/></h1></div>
+                    <p class="text-muted" invisible="state != 'preparing'">
+                        Working out the results: <field name="waiting_count" class="d-inline"/> still to do. Nothing has been changed.
+                    </p>
+                    <p class="text-muted" invisible="state != 'ready' or can_apply">
+                        There is nothing to apply, and nothing has been changed. See Remarks for the reason.
+                    </p>
+                    <p class="text-muted" invisible="not can_apply">
+                        Nothing has been changed yet. Check the results, untick any you don't want, then press Apply Ticked.
+                    </p>
+                    <group>
+                        <field name="field_label" string="Field" invisible="not field_label"/>
+                        <field name="user_id" readonly="1"/>
+                    </group>
+                    <field name="line_ids" readonly="state != 'ready'">
+                        <list editable="bottom" create="0" delete="0" no_open="1"
+                              decoration-danger="state == 'failed'" decoration-muted="state in ('skipped', 'undone')">
+                            <field name="kind" column_invisible="1"/>
+                            <field name="is_html" column_invisible="1"/>
+                            <field name="selected" readonly="state != 'ready'"/>
+                            <field name="record_name"/>
+                            <field name="current" column_invisible="not parent.field_label"/>
+                            <field name="proposed" column_invisible="parent.is_html" readonly="state != 'ready' or kind not in ('field', 'note')"/>
+                            <field name="proposed_html" string="Proposed" column_invisible="not parent.is_html" readonly="state != 'ready'"/>
+                            <field name="state" widget="badge" decoration-success="state == 'applied'" decoration-danger="state == 'failed'"/>
+                            <field name="message" optional="show"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="ai_automations_run_list" model="ir.ui.view">
+        <field name="name">ai_automations.run.list</field>
+        <field name="model">ai_automations.run</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0">
+                <field name="create_date" string="Started"/>
+                <field name="action_name" string="Action"/>
+                <field name="res_model"/>
+                <field name="user_id"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ai_automations_run_action" model="ir.actions.act_window">
+        <field name="name">AI actions run by hand</field>
+        <field name="res_model">ai_automations.run</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

@@ -11,6 +11,18 @@
                 <button name="action_switch_to_ai" type="object" string="Switch to AI"
                         class="btn-secondary" invisible="state != 'ai_automation' or ai_automation_mode != 'python'"/>
             </xpath>
+            <xpath expr="//header" position="inside">
+                <button name="action_approve_unattended" type="object" string="Approve Automatic Runs" class="btn-secondary"
+                        invisible="state != 'ai_automation' or ai_automation_approved_by_id"
+                        confirm="It can then run from rules and schedules with nobody checking the results first. Continue?"/>
+                <button name="action_withdraw_approval" type="object" string="Withdraw Approval" class="btn-secondary"
+                        invisible="state != 'ai_automation' or not ai_automation_approved_by_id"/>
+            </xpath>
+            <xpath expr="//sheet" position="before">
+                <div class="alert alert-warning mb-0" role="alert" invisible="state != 'ai_automation' or not ai_automation_stopped">
+                    An automatic run was stopped. <field name="ai_automation_stopped" class="d-inline"/>
+                </div>
+            </xpath>
             <xpath expr="//div[@name='button_box']" position="inside">
                 <button name="action_view_jobs" type="object" class="oe_stat_button" icon="fa-history"
                         invisible="state != 'ai_automation'">
@@ -39,10 +51,14 @@
                         <button name="action_load_buttons" type="object" string="Find this model's buttons" colspan="2"
                                 class="btn-link" invisible="ai_automation_output != 'action' or not model_id"/>
                         <field name="ai_automation_run_as_id" options="{'no_create': True}"/>
+                        <field name="ai_automation_daily_limit"/>
+                        <field name="ai_automation_approved_by_id" invisible="not ai_automation_approved_by_id"/>
+                        <field name="ai_automation_approved_at" invisible="not ai_automation_approved_by_id"/>
                         <field name="ai_automation_conversion_status"/>
                         <field name="ai_automation_conversion_note" invisible="not ai_automation_conversion_note"/>
                         <div colspan="2" class="text-muted">
-                            Runs in the background just after the record is saved. Click "Convert to Python" to have AI
+                            Run by hand, it shows the results first and writes only the ones you tick. From a rule or
+                            schedule it runs in the background, once an administrator has approved that. Click "Convert to Python" to have AI
                             attempt to compile deterministic logic into a fast Python script (which can still call
                             <code>run_ai(...)</code> for hybrid steps).
                         </div>

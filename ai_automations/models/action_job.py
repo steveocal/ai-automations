@@ -179,12 +179,23 @@ class AiAutomationsJob(models.Model):
         if not record:
             raise UserError(_("The record was deleted."))
         record.check_access("read")
+        return self._execute_on(server, env, record)
 
+    # ---- one record: work out the result, then write it
+
+    @api.model
+    def _execute_on(self, server, env, record):
+        proposal = self._propose(server, env, record)
+        return self._write_result(server, env, record, proposal), proposal["mode"]
+
+    @api.model
+    def _propose(self, server, env, record):
+        """Work out the result for one record. AI writes nothing here, but a Python script may change records itself."""
         if server.ai_automation_mode == "python" and server.ai_automation_output == "action":
             raise UserError(_("Choosing between buttons needs AI: switch the action back to an AI prompt."))
         if server.ai_automation_mode == "python" and (server.ai_automation_python_code or "").strip():
-            return self._execute_python(server, env, record), "python"
-        return self._execute_ai(server, env, record), "ai"
+            return {"mode": "python", **self._propose_python(server, env, record)}
+        return {"mode": "ai", **self._propose_ai(server, env, record)}
 
     def _extract_source_text(self, server, record):
         source = server.ai_automation_text_field_id
@@ -195,7 +206,7 @@ class AiAutomationsJob(models.Model):
             return str(plaintext2html(str(value)))
         return ""
 
-    def _execute_python(self, server, env, record):
+    def _propose_python(self, server, env, record):
         """Run the compiled Python script in Odoo's safe_eval sandbox."""
         provider = env["ai_automations.provider"]
 
@@ -224,11 +235,11 @@ class AiAutomationsJob(models.Model):
         safe_eval(server.ai_automation_python_code.strip(), eval_ctx, mode="exec")
         out = eval_ctx.get("result")
         if out is None or out == "":
-            return Markup("<p>%s</p>") % _("Executed Python script.")
+            return {"kind": "script", "html": Markup("<p>%s</p>") % _("Executed Python script.")}
         html = out if isinstance(out, Markup) else plaintext2html(str(out))
-        return self._apply_output(server, env, record, html, plain_answer=str(out))
+        return self._result_for(server, env, record, html, str(out))
 
-    def _execute_ai(self, server, env, record):
+    def _propose_ai(self, server, env, record):
         """Run the automation using the configured AI provider."""
         text = self._extract_source_text(server, record)
         field = server.ai_automation_field_id if server.ai_automation_output == "field" else None
@@ -265,10 +276,10 @@ class AiAutomationsJob(models.Model):
         if not plain.strip():
             raise UserError(_("AI gave an empty answer."))
         if server.ai_automation_output == "action":
-            return self._run_record_action(record, env, plain, allowed_methods)
-        return self._apply_output(server, env, record, html, plain_answer=plain)
+            return self._chosen_button(record, plain, allowed_methods)
+        return self._result_for(server, env, record, html, plain)
 
-    def _run_record_action(self, record, env, plain, allowed_methods):
+    def _chosen_button(self, record, plain, allowed_methods):
         cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", plain.strip(), flags=re.S).strip()
         try:
             data = json.loads(cleaned)
@@ -276,24 +287,20 @@ class AiAutomationsJob(models.Model):
             raise UserError(_("AI did not return valid action JSON: %s", e)) from e
         if not isinstance(data, dict):
             raise UserError(_("AI did not return valid action JSON."))
-        method = data.get("method")
-        note = str(data.get("note") or "").strip()
-        if method:
-            if method not in allowed_methods:
-                raise UserError(_("Action method '%s' is not allowed on %s.", method, record._name))
-            record.check_access("write")
-            getattr(record, method)()
-        if note and hasattr(record, "message_post"):
-            record.message_post(
-                body=plaintext2html(note),
-                message_type="comment",
-                subtype_xmlid="mail.mt_note",
-                author_id=env.user.partner_id.id,
-            )
-        summary = f"Ran {method}()" if method else "No action taken"
-        if note:
-            summary = f"{summary}: {note}"
-        return Markup("<p>%s</p>") % summary
+        method = data.get("method") or False
+        if method and method not in allowed_methods:
+            raise UserError(_("Action method '%(method)s' is not allowed on %(model)s.", method=method, model=record._name))
+        return {"kind": "button", "method": method, "note": str(data.get("note") or "").strip()}
+
+    @api.model
+    def _press_button(self, server, record, method):
+        """Press an allowed button with the user's own rights."""
+        if method not in server.ai_automation_button_ids.mapped("method"):
+            raise UserError(_("Action method '%(method)s' is not allowed on %(model)s.", method=method, model=record._name))
+        record.check_access("write")
+        answer = getattr(record, method)()
+        if isinstance(answer, dict) and answer.get("target") == "new":
+            raise UserError(_("%s opens a window that a person has to fill in, so nothing was done.", method))
 
     def _format_instructions(self, template, record, text, env):
         plain_text = html2plaintext(text).strip() if text else ""
@@ -310,41 +317,71 @@ class AiAutomationsJob(models.Model):
             out = out.replace(token, val)
         return out
 
-    def _apply_output(self, server, env, record, html, plain_answer=""):
-        field = server.ai_automation_field_id if server.ai_automation_output == "field" else None
-        if field:
-            if field.name not in record._fields:
-                raise UserError(_("The field to write to no longer exists."))
-            record.check_access("write")
-            if field.ttype == "selection":
-                choices = record._fields[field.name]._description_selection(env)
-                said = plain_answer or html2plaintext(html)
-                value = match_choice(said, choices)
-                if value is None:
-                    raise UserError(
-                        _(
-                            'AI answered "%(answer)s", which is not one of the field\'s options: %(options)s.',
-                            answer=" ".join(said.split())[:200],
-                            options=", ".join(label for __, label in choices),
-                        )
+    def _result_for(self, server, env, record, html, plain):
+        """The answer as a field value or a note."""
+        if server.ai_automation_output != "field":
+            return {"kind": "note", "html": html}
+        name = server.ai_automation_field_id.name
+        return {"kind": "field", "html": html, "value": self._field_value(env, record, name, html, plain)}
+
+    @api.model
+    def _field_value(self, env, record, name, html, plain):
+        """An answer in the form the field stores. Raises when a selection field has no such option."""
+        field = record._fields.get(name)
+        if field is None:
+            raise UserError(_("The field to write to no longer exists."))
+        if field.type == "selection":
+            choices = field._description_selection(env)
+            said = plain or html2plaintext(html)
+            value = match_choice(said, choices)
+            if value is None:
+                raise UserError(
+                    _(
+                        '"%(answer)s" is not one of the field\'s options: %(options)s.',
+                        answer=" ".join(said.split())[:200],
+                        options=", ".join(label for __, label in choices),
                     )
-                record.write({field.name: value})
-                return Markup("<p>%s</p>") % dict(choices)[value]
-            if field.ttype == "html":
-                value = html
-            else:
-                value = (plain_answer or html2plaintext(html)).strip()
-                if field.ttype == "char":
-                    value = " ".join(value.split())[: record._fields[field.name].size or 1000]
-            record.write({field.name: value})
+                )
+            return value
+        if field.type == "html":
             return html
-        record.message_post(
+        value = (plain or html2plaintext(html)).strip()
+        if field.type == "char":
+            value = " ".join(value.split())[: field.size or 1000]
+        return value
+
+    @api.model
+    def _post_note(self, env, record, html):
+        return record.message_post(
             body=html,
             message_type="comment",
             subtype_xmlid="mail.mt_note",
             author_id=env.user.partner_id.id,
         )
-        return html
+
+    @api.model
+    def _write_result(self, server, env, record, proposal):
+        """Write a proposal to the record. Returns what happened, as HTML for the run's log."""
+        kind = proposal["kind"]
+        if kind == "script":
+            return proposal["html"]  # it has already done its work
+        if kind == "button":
+            method, note = proposal["method"], proposal["note"]
+            if method:
+                self._press_button(server, record, method)
+            if note and hasattr(record, "message_post"):
+                self._post_note(env, record, plaintext2html(note))
+            summary = f"Ran {method}()" if method else "No action taken"
+            return Markup("<p>%s</p>") % (f"{summary}: {note}" if note else summary)
+        if kind == "field":
+            name = server.ai_automation_field_id.name
+            record.check_access("write")
+            record.write({name: proposal["value"]})
+            if record._fields[name].type == "selection":
+                return Markup("<p>%s</p>") % dict(record._fields[name]._description_selection(env))[proposal["value"]]
+            return proposal["html"]
+        self._post_note(env, record, proposal["html"])
+        return proposal["html"]
 
     @api.model
     def _clean(self):

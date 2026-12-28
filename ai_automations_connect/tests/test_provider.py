@@ -14,7 +14,7 @@ class TestConnectProvider(TransactionCase):
 
     def _connected(self, reply):
         """AI Connect set up, with only its web request replaced."""
-        model = self.env["ai_connect.model"].create({"name": "Test", "model_id": "connect/test/model", "enabled": True})
+        model = self.env["ai_connect.model"].create({"name": "Test", "model_id": "connect/test/automations-provider", "enabled": True})
         params = self.env["ir.config_parameter"].sudo()
         params.set_str("ai_connect.default_chat_model_id", str(model.id))
         client = type(self.env["ai_connect.client"])

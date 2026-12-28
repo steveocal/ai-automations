@@ -34,7 +34,9 @@ class TestAiAutomations(TransactionCase):
             "ai_automation_run_as_id": self.env.user.id,
         }
         vals.update(kwargs)
-        return self.env["ir.actions.server"].create(vals)
+        action = self.env["ir.actions.server"].create(vals)
+        action.sudo().write({"ai_automation_approved_by_id": self.env.uid})  # these tests are about automatic runs
+        return action
 
     def test_queue_and_run_ai_note(self):
         action = self._make_action()
@@ -201,6 +203,7 @@ class TestAiAutomations(TransactionCase):
         action.ai_automation_button_ids = self.env["ai_automations.button"].search(
             [("model_id", "=", self.partner_model.id), ("method", "=", "action_archive")]
         )
+        action.action_approve_unattended()
         with patch.object(
             type(self.env["ai_automations.provider"]),
             "_run_prompt",
@@ -237,6 +240,7 @@ class TestAiAutomations(TransactionCase):
         action.ai_automation_button_ids = self.env["ai_automations.button"].search(
             [("model_id", "=", self.partner_model.id), ("method", "=", "action_unarchive")]
         )
+        action.action_approve_unattended()
         job, prompt = self._run_button_action(action, "action_archive")
         self.assertEqual(job.state, "failed")
         self.assertTrue(self.partner.active)

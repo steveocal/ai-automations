@@ -6,6 +6,8 @@
               action="ai_automations_action" sequence="1" groups="base.group_system"/>
     <menuitem id="menu_ai_automations_save_wizard" name="Create from Prompt" parent="menu_ai_automations_root"
               action="ai_automations_save_wizard_action" sequence="2" groups="base.group_system"/>
-    <menuitem id="menu_ai_automations_jobs" name="Automation Runs" parent="menu_ai_automations_root"
+    <menuitem id="menu_ai_automations_jobs" name="Automatic Runs" parent="menu_ai_automations_root"
               action="ai_automations_job_action" sequence="3" groups="base.group_system"/>
+    <menuitem id="menu_ai_automations_runs" name="Runs by Hand" parent="menu_ai_automations_root"
+              action="ai_automations_run_action" sequence="4" groups="base.group_system"/>
 </odoo>
