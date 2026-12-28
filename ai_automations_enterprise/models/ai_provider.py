@@ -5,7 +5,9 @@ import re
 
 from odoo import api, models
 from odoo.exceptions import UserError
-from odoo.tools import html2plaintext, plaintext2html
+from odoo.tools import html2plaintext
+
+from odoo.addons.ai.utils.ai_utils import markdown_format
 
 JSON_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.S)
 
@@ -62,7 +64,9 @@ class AiAutomationsProviderEnterprise(models.AbstractModel):
         if rules:
             parts.extend(["", rules])
         answer = self._call_agent(agent, "\n".join(parts))
-        return {"text": answer, "html": str(plaintext2html(answer))}
+        html = str(markdown_format(answer)) if answer else ""
+        # Answers for a field or a button are compared word for word, so they stay as the model wrote them.
+        return {"html": html, "text": answer if rules else html2plaintext(html).strip()}
 
     @api.model
     def _ask_json(self, system_prompt, user_prompt):
